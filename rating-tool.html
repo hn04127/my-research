@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>구매 시나리오 평정</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#22283a; --ink-soft:#565f78; --paper:#eef1f5; --panel:#ffffff;
+    --line:#d7dbe0; --accent:#3c5a52; --accent-soft:#c7d6ce; --focus:#8a5a2b;
+    --urgent:#e0392b; --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink); font-family:'Noto Sans KR',sans-serif;
+    display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px;
+  }
+  .stage{ width:100%; max-width:640px; transition:max-width .2s ease; }
+  .stage.wide{ max-width:960px; }
+  .mark{ display:flex; align-items:center; gap:10px; margin-bottom:24px; color:var(--accent); }
+  .mark svg{ width:26px; height:26px; flex:none; }
+  .mark span{ font-family:'Noto Serif KR',serif; font-weight:700; font-size:14px; color:var(--ink-soft); }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:36px 34px; box-shadow:0 1px 2px rgba(34,40,58,0.04); }
+  h1{ font-family:'Noto Serif KR',serif; font-weight:700; font-size:23px; line-height:1.4; margin:0 0 16px; }
+  p{ font-size:14.5px; line-height:1.75; color:var(--ink-soft); margin:0 0 12px; }
+  label.field{ display:block; font-size:13px; color:var(--ink-soft); margin:0 0 8px; font-weight:500; }
+  input[type=text]{ width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:10px; font-size:15px; font-family:inherit; background:#fbfbf9; margin-bottom:20px; }
+  input[type=text]:focus{ outline:2px solid var(--focus); outline-offset:1px; }
+  button.primary{ width:100%; padding:15px; background:var(--ink); color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:500; font-family:inherit; cursor:pointer; }
+  button.primary:hover{ opacity:0.88; }
+  button.primary:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .progress-wrap{ display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  .progress-track{ flex:1; height:4px; background:var(--accent-soft); border-radius:2px; overflow:hidden; }
+  .progress-fill{ height:100%; background:var(--accent); border-radius:2px; transition:width .3s ease; }
+  .progress-num{ font-size:12px; color:var(--ink-soft); font-variant-numeric:tabular-nums; flex:none; }
+
+  .tag-row{ display:flex; gap:8px; margin-bottom:16px; }
+  .tag{ font-size:11.5px; font-weight:700; padding:4px 10px; border-radius:20px; }
+  .tag.exp{ background:#fdeae7; color:var(--urgent); }
+  .tag.ctrl{ background:#e4ecf7; color:#2f5aa8; }
+  .tag.cat{ background:var(--accent-soft); color:var(--accent); }
+
+  .rate-grid{ display:grid; grid-template-columns:1.05fr 1fr; gap:26px; align-items:start; }
+  @media (max-width:840px){ .rate-grid{ grid-template-columns:1fr; } }
+
+  .scenario-box{ background:#f6f7f3; border:1px solid var(--line); border-radius:12px; padding:18px 18px; margin-bottom:18px; }
+  .scenario-box p{ font-size:14.5px; line-height:1.8; color:var(--ink); margin:0; }
+  .scenario-box strong{ font-weight:700; color:var(--accent); }
+
+  .rate-item{ margin-bottom:20px; }
+  .rate-q{ font-size:14px; color:var(--ink); font-weight:500; margin-bottom:10px; line-height:1.5; }
+  .likert{ display:flex; gap:6px; }
+  .likert label{
+    flex:1; text-align:center; border:1px solid var(--line); border-radius:8px;
+    padding:9px 4px; font-size:12.5px; color:var(--ink-soft); cursor:pointer;
+    background:#fbfbf9; transition:all .12s ease;
+  }
+  .likert input{ display:none; }
+  .likert input:checked + span{ display:block; }
+  .likert label.checked{ background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .likert-anchor{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--ink-soft); margin-top:4px; padding:0 2px; }
+  textarea{
+    width:100%; min-height:60px; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+    font-size:13.5px; font-family:inherit; resize:vertical; background:#fbfbf9;
+  }
+  .foot-hint{ text-align:center; font-size:12px; color:var(--ink-soft); margin-top:20px; }
+
+  /* --- 목업 (실험/통제 공용) --- */
+  .mock-caption{ font-size:11px; color:var(--ink-soft); text-align:center; letter-spacing:0.04em; margin-bottom:8px; }
+  .order-mock{ border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 1px 3px rgba(34,40,58,0.05); font-size:12px; }
+  .om-header{ display:flex; align-items:center; gap:8px; padding:11px 13px; border-bottom:1px solid var(--line); }
+  .om-header .om-back{ font-size:13px; color:var(--ink); }
+  .om-header .om-title{ font-family:'Noto Serif KR',serif; font-weight:700; font-size:12.5px; }
+  .om-section{ padding:12px 13px 2px; }
+  .om-section-label{ font-size:10.5px; color:var(--ink-soft); margin-bottom:9px; }
+  .om-item-row{ display:flex; gap:9px; align-items:flex-start; padding-bottom:12px; }
+  .om-item-icon{ flex:none; width:42px; height:42px; border-radius:8px; background:var(--accent-soft); display:flex; align-items:center; justify-content:center; padding:8px; }
+  .om-item-icon svg{ width:100%; height:100%; }
+  .om-item-info{ flex:1; min-width:0; }
+  .om-item-name{ font-size:12px; font-weight:700; color:var(--ink); margin-bottom:3px; }
+  .om-item-opt{ font-size:10px; color:var(--ink-soft); margin-bottom:6px; }
+  .om-item-price{ font-size:12.5px; font-weight:700; color:var(--ink); }
+  .om-divider{ height:6px; background:#f2f3ef; }
+  .om-reco-label{ display:flex; align-items:center; gap:5px; padding:12px 13px 9px; font-size:11px; font-weight:700; color:var(--ink); }
+  .om-reco-card{ margin:0 13px 13px; border:1.5px solid var(--urgent); background:linear-gradient(180deg,#fff6f5,#fffaf9); border-radius:12px; overflow:hidden; box-shadow:0 2px 10px rgba(224,57,43,0.12); }
+  @keyframes pulseRibbon{ 0%,100%{ box-shadow:0 0 0 0 rgba(224,57,43,0.35); } 50%{ box-shadow:0 0 0 5px rgba(224,57,43,0); } }
+  .om-ribbon{ display:inline-flex; align-items:center; gap:4px; margin:11px 0 0 11px; background:var(--urgent); color:#fff; font-size:10.5px; font-weight:700; padding:4px 9px; border-radius:6px; animation:pulseRibbon 1.8s ease-in-out infinite; }
+  .om-reco-body{ display:flex; gap:10px; padding:9px 11px 10px; }
+  .om-reco-thumb{ flex:none; width:56px; height:56px; border-radius:9px; background:#f4e2df; display:flex; align-items:center; justify-content:center; padding:12px; }
+  .om-reco-thumb svg{ width:100%; height:100%; }
+  .om-reco-info{ flex:1; min-width:0; padding-top:1px; }
+  .om-reco-name{ font-size:11.5px; font-weight:700; color:var(--ink); margin-bottom:2px; }
+  .om-reco-desc{ font-size:10px; color:var(--ink-soft); margin-bottom:6px; }
+  .om-reco-price{ display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; }
+  .om-reco-price .sale-pct{ font-size:15px; font-weight:800; color:var(--urgent); }
+  .om-reco-price .sale-price{ font-size:14px; font-weight:800; color:var(--urgent); }
+  .om-reco-price .orig-price{ font-size:10px; color:#b6ada7; text-decoration:line-through; }
+  .om-info-bar{ margin:0 11px 10px; display:flex; align-items:center; justify-content:center; gap:6px; background:linear-gradient(90deg,var(--urgent),#ff6b4d); border-radius:8px; padding:9px 10px; font-size:12.5px; color:#fff; font-weight:800; letter-spacing:0.01em; text-align:center; box-shadow:0 3px 8px rgba(224,57,43,0.28); }
+  .om-info-bar #omCountdown{ font-family:monospace; font-size:14px; font-weight:800; letter-spacing:0.03em; }
+  .om-add-btn{ margin:0 11px 11px; background:var(--urgent); color:#fff; text-align:center; padding:9px; border-radius:8px; font-size:11px; font-weight:700; box-shadow:0 2px 6px rgba(224,57,43,0.25); }
+  .om-pay-section{ padding:12px 13px; }
+  .om-pay-row{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--ink-soft); padding:3px 0; }
+  .om-pay-total{ display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; color:var(--ink); padding-top:7px; margin-top:4px; border-top:1px solid var(--line); }
+  .om-pay-btn{ margin:3px 13px 13px; background:var(--accent); color:#fff; text-align:center; padding:10px; border-radius:9px; font-size:11px; font-weight:700; }
+  .om-reco-card.neutral{ border:1px solid var(--line); background:#fbfbf9; box-shadow:none; }
+  .om-reco-card.neutral .om-reco-body{ padding-top:14px; }
+  .om-reco-thumb.neutral{ background:var(--accent-soft); }
+  .om-reco-price .sale-price.neutral{ color:var(--ink); }
+  .om-add-btn.neutral{ background:var(--ink); color:#fff; box-shadow:none; }
+
+  .end-icon{ margin-bottom:16px; color:var(--accent); }
+  .status{ font-size:14px; color:var(--ink-soft); margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+  .status.ok{ color:var(--accent); }
+  .status.err{ color:var(--focus); }
+
+  @media (max-width:480px){ .card{ padding:26px 20px; } h1{ font-size:20px; } }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="mark">
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 20l3-11h10l3 11" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="13" cy="24" r="1.6" fill="currentColor"/>
+      <circle cx="21" cy="24" r="1.6" fill="currentColor"/>
+    </svg>
+    <span>구매 시나리오 평정</span>
+  </div>
+  <div class="card" id="card"></div>
+</div>
+
+<script>
+/* ===================== 설정 ===================== */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzxRfJ8XjIlc7qocZTzUqy8lY2plfZa8tYUEU6G2jZvrHxKyroIacU0gJkdC8EJHNCmuQ/exec";
+
+const SCENARIOS = {
+  '화장품': [
+    {
+      planned: '클렌징폼',
+      recommended: '헤어에센스',
+      promo: '블랙프라이데이 초특가! 1시간 동안만 50% 할인',
+      text: '당신은 필요한 클렌징폼을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 클렌징폼을 장바구니에 담은 후 결제 페이지로 이동하던 중, 헤어에센스가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 가볍고 끈적임이 적은 헤어에센스이며 매우 마음에 든다. 게다가 "블랙프라이데이 초특가! 1시간 동안만 50% 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 8900,
+      recPrice: 9900,
+      origPrice: 19800,
+      desc: '가볍게 흡수, 끈적임 없는 데일리 케어',
+      icon: 'tube',
+      recIcon: 'dropper'
+    },
+    {
+      planned: '핸드워시',
+      recommended: '핸드크림',
+      promo: '한정 수량 판매 중! 남은 수량 3개',
+      text: '당신은 필요한 핸드워시를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 핸드워시를 장바구니에 담은 후 결제 페이지로 이동하던 중, 핸드크림이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 보습감이 좋고 은은한 향이 나는 핸드크림이며 매우 마음에 든다. 게다가 "한정 수량 판매 중! 남은 수량 3개"라는 문구가 함께 표시되어 있다.',
+      price: 4900,
+      recPrice: 8900,
+      origPrice: 0,
+      desc: '보습감 좋고 은은한 향의 핸드크림',
+      icon: 'bottle',
+      recIcon: 'tube'
+    },
+    {
+      planned: '립밤',
+      recommended: '마스크팩 묶음',
+      promo: '무료배송까지 4,000원 남았습니다!',
+      text: '당신은 필요한 립밤을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 립밤을 장바구니에 담은 후 결제 페이지로 이동하던 중, 마스크팩 묶음이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 수분감이 높고 진정 성분이 함유된 마스크팩이며 매우 마음에 든다. 게다가 "무료배송까지 4,000원 남았습니다!"라는 문구가 함께 표시되어 있다.',
+      price: 11000,
+      recPrice: 9900,
+      origPrice: 0,
+      desc: '수분감 높고 진정 성분 함유',
+      icon: 'stick',
+      recIcon: 'maskpack'
+    },
+    {
+      planned: '스킨',
+      recommended: '앰플',
+      promo: '카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인',
+      text: '당신은 필요한 스킨을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 스킨을 장바구니에 담은 후 결제 페이지로 이동하던 중, 앰플이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 보습 성분이 함유되고 가볍게 흡수되는 앰플이며 매우 마음에 든다. 게다가 "카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 12000,
+      recPrice: 20000,
+      origPrice: 0,
+      desc: '보습 성분 함유, 가볍게 흡수',
+      icon: 'bottle',
+      recIcon: 'dropper'
+    },
+    {
+      planned: '쿠션팩트',
+      recommended: '향수',
+      promo: '10만 명 이상이 선택한 인기 상품',
+      text: '당신은 필요한 쿠션팩트를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 쿠션팩트를 장바구니에 담은 후 결제 페이지로 이동하던 중, 향수가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 은은하고 달콤한 향의 향수이며 매우 마음에 든다. 게다가 "10만 명 이상이 선택한 인기 상품"이라는 문구가 함께 표시되어 있다.',
+      price: 15000,
+      recPrice: 19000,
+      origPrice: 0,
+      desc: '은은하고 달콤한 향',
+      icon: 'compact',
+      recIcon: 'perfume'
+    },
+  ],
+  '문구 및 완구류': [
+    {
+      planned: '노트',
+      recommended: '형광펜 묶음',
+      promo: '블랙프라이데이 초특가! 1시간 동안만 50% 할인',
+      text: '당신은 필요한 노트를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 노트를 장바구니에 담은 후 결제 페이지로 이동하던 중, 형광펜 묶음이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 부드럽게 필기되고 다양한 색상으로 구성된 형광펜 묶음이며 매우 마음에 든다. 게다가 "블랙프라이데이 초특가! 1시간 동안만 50% 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 2000,
+      recPrice: 3450,
+      origPrice: 6900,
+      desc: '부드러운 필기감, 다양한 색상 구성',
+      icon: 'notebook',
+      recIcon: 'penbundle'
+    },
+    {
+      planned: '미니 가방',
+      recommended: '키링',
+      promo: '한정 수량 판매 중! 남은 수량 3개',
+      text: '당신은 필요한 미니 가방을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 미니 가방을 장바구니에 담은 후 결제 페이지로 이동하던 중, 키링이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 작고 귀여운 캐릭터 디자인의 키링이며 매우 마음에 든다. 게다가 "한정 수량 판매 중! 남은 수량 3개"라는 문구가 함께 표시되어 있다.',
+      price: 9000,
+      recPrice: 3000,
+      origPrice: 0,
+      desc: '작고 귀여운 캐릭터 디자인',
+      icon: 'bag',
+      recIcon: 'keyring'
+    },
+    {
+      planned: '다이어리',
+      recommended: '스티커',
+      promo: '무료배송까지 4,000원 남았습니다!',
+      text: '당신은 필요한 다이어리를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 다이어리를 장바구니에 담은 후 결제 페이지로 이동하던 중, 스티커가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 귀여운 일러스트가 포함된 스티커이며 매우 마음에 든다. 게다가 "무료배송까지 4,000원 남았습니다!"라는 문구가 함께 표시되어 있다.',
+      price: 11000,
+      recPrice: 4500,
+      origPrice: 0,
+      desc: '귀여운 일러스트가 담긴 디자인',
+      icon: 'notebook',
+      recIcon: 'sticker'
+    },
+    {
+      planned: '휴대용 선풍기',
+      recommended: '스트레스볼',
+      promo: '카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인',
+      text: '당신은 필요한 휴대용 선풍기를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 휴대용 선풍기를 장바구니에 담은 후 결제 페이지로 이동하던 중, 스트레스볼이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 말랑한 촉감과 귀여운 디자인의 스트레스볼이며 매우 마음에 든다. 게다가 "카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 20000,
+      recPrice: 10000,
+      origPrice: 0,
+      desc: '말랑한 촉감, 귀여운 디자인',
+      icon: 'fan',
+      recIcon: 'stressball'
+    },
+    {
+      planned: '지우개',
+      recommended: '스티커메모지',
+      promo: '10만 명 이상이 선택한 인기 상품',
+      text: '당신은 필요한 지우개를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 지우개를 장바구니에 담은 후 결제 페이지로 이동하던 중, 스티커메모지가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 파스텔 색상과 귀여운 디자인의 스티커메모지이며 매우 마음에 든다. 게다가 "10만 명 이상이 선택한 인기 상품"이라는 문구가 함께 표시되어 있다.',
+      price: 800,
+      recPrice: 2500,
+      origPrice: 0,
+      desc: '파스텔 색상의 귀여운 디자인',
+      icon: 'eraser',
+      recIcon: 'sticker'
+    },
+  ],
+  '식료품': [
+    {
+      planned: '우유',
+      recommended: '뉴욕치즈케이크',
+      promo: '블랙프라이데이 초특가! 1시간 동안만 50% 할인',
+      text: '당신은 필요한 우유를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 우유를 장바구니에 담은 후 결제 페이지로 이동하던 중, 뉴욕치즈케이크가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 진하고 부드러운 치즈 맛의 뉴욕치즈케이크이며 매우 마음에 든다. 게다가 "블랙프라이데이 초특가! 1시간 동안만 50% 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 2500,
+      recPrice: 8900,
+      origPrice: 17800,
+      desc: '진하고 부드러운 치즈 맛',
+      icon: 'milk',
+      recIcon: 'cake'
+    },
+    {
+      planned: '시리얼',
+      recommended: '초콜릿',
+      promo: '한정 수량 판매 중! 남은 수량 3개',
+      text: '당신은 필요한 시리얼을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 시리얼을 장바구니에 담은 후 결제 페이지로 이동하던 중, 초콜릿이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 부드럽고 달콤한 밀크초콜릿이며 매우 마음에 든다. 게다가 "한정 수량 판매 중! 남은 수량 3개"라는 문구가 함께 표시되어 있다.',
+      price: 5500,
+      recPrice: 3000,
+      origPrice: 0,
+      desc: '부드럽고 달콤한 밀크초콜릿',
+      icon: 'bowl',
+      recIcon: 'chocolate'
+    },
+    {
+      planned: '라면',
+      recommended: '냉동만두',
+      promo: '무료배송까지 4,000원 남았습니다!',
+      text: '당신은 필요한 라면을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 라면을 장바구니에 담은 후 결제 페이지로 이동하던 중, 냉동만두가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 육즙이 풍부하고 속이 꽉 찬 냉동만두이며 매우 마음에 든다. 게다가 "무료배송까지 4,000원 남았습니다!"라는 문구가 함께 표시되어 있다.',
+      price: 2000,
+      recPrice: 7900,
+      origPrice: 0,
+      desc: '육즙 풍부, 속이 꽉 찬 만두',
+      icon: 'noodle',
+      recIcon: 'dumpling'
+    },
+    {
+      planned: '식빵',
+      recommended: '그릭요거트',
+      promo: '카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인',
+      text: '당신은 필요한 식빵을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 식빵을 장바구니에 담은 후 결제 페이지로 이동하던 중, 그릭요거트가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 꾸덕하고 부드러운 질감의 그릭요거트이며 매우 마음에 든다. 게다가 "카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 20000,
+      recPrice: 10000,
+      origPrice: 0,
+      desc: '꾸덕하고 부드러운 질감',
+      icon: 'bread',
+      recIcon: 'bowl'
+    },
+    {
+      planned: '과자',
+      recommended: '캔음료',
+      promo: '10만 명 이상이 선택한 인기 상품',
+      text: '당신은 필요한 과자를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 과자를 장바구니에 담은 후 결제 페이지로 이동하던 중, 캔음료가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 청량하고 달콤한 맛의 캔음료이며 매우 마음에 든다. 게다가 "10만 명 이상이 선택한 인기 상품"이라는 문구가 함께 표시되어 있다.',
+      price: 1500,
+      recPrice: 1200,
+      origPrice: 0,
+      desc: '청량하고 달콤한 맛',
+      icon: 'snackbag',
+      recIcon: 'can'
+    },
+  ],
+  '의류': [
+    {
+      planned: '양말',
+      recommended: '반팔 티셔츠',
+      promo: '블랙프라이데이 초특가! 1시간 동안만 50% 할인',
+      text: '당신은 필요한 양말을 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 양말을 장바구니에 담은 후 결제 페이지로 이동하던 중, 반팔 티셔츠가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 깔끔한 디자인과 편안한 착용감의 반팔 티셔츠이며 매우 마음에 든다. 게다가 "블랙프라이데이 초특가! 1시간 동안만 50% 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 3900,
+      recPrice: 14500,
+      origPrice: 29000,
+      desc: '깔끔한 디자인, 편안한 착용감',
+      icon: 'sock',
+      recIcon: 'shirt'
+    },
+    {
+      planned: '청바지',
+      recommended: '체크 셔츠',
+      promo: '한정 수량 판매 중! 남은 수량 3개',
+      text: '당신은 필요한 청바지를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 청바지를 장바구니에 담은 후 결제 페이지로 이동하던 중, 체크 셔츠가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 캐주얼한 체크 패턴과 편안한 핏의 체크 셔츠이며 매우 마음에 든다. 게다가 "한정 수량 판매 중! 남은 수량 3개"라는 문구가 함께 표시되어 있다.',
+      price: 29000,
+      recPrice: 19000,
+      origPrice: 0,
+      desc: '캐주얼한 체크 패턴, 편안한 핏',
+      icon: 'pants',
+      recIcon: 'shirt'
+    },
+    {
+      planned: '운동화',
+      recommended: '슬랙스',
+      promo: '무료배송까지 4,000원 남았습니다!',
+      text: '당신은 필요한 운동화를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 운동화를 장바구니에 담은 후 결제 페이지로 이동하던 중, 슬랙스가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 편안한 핏과 무난한 색상의 슬랙스이며 매우 마음에 든다. 게다가 "무료배송까지 4,000원 남았습니다!"라는 문구가 함께 표시되어 있다.',
+      price: 16000,
+      recPrice: 15000,
+      origPrice: 0,
+      desc: '편안한 핏, 무난한 색상',
+      icon: 'shoe',
+      recIcon: 'pants'
+    },
+    {
+      planned: '모자',
+      recommended: '트레이닝복 세트',
+      promo: '카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인',
+      text: '당신은 필요한 모자를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 모자를 장바구니에 담은 후 결제 페이지로 이동하던 중, 트레이닝복 세트가 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 편안한 소재와 여유로운 핏의 트레이닝복 세트이며 매우 마음에 든다. 게다가 "카카오페이, 토스페이로 3만원 이상 결제 시 5,000원 할인"이라는 문구가 함께 표시되어 있다.',
+      price: 12000,
+      recPrice: 25000,
+      origPrice: 0,
+      desc: '편안한 소재, 여유로운 핏',
+      icon: 'cap',
+      recIcon: 'tracksuit'
+    },
+    {
+      planned: '실내 슬리퍼',
+      recommended: '잠옷',
+      promo: '10만 명 이상이 선택한 인기 상품',
+      text: '당신은 필요한 실내 슬리퍼를 구매하기 위해 자주 이용하는 온라인 쇼핑몰에 접속하였다. 실내 슬리퍼를 장바구니에 담은 후 결제 페이지로 이동하던 중, 잠옷이 추천 상품으로 표시된다. 해당 상품은 평소 선호하는 부드러운 소재와 편안한 핏의 잠옷이며 매우 마음에 든다. 게다가 "10만 명 이상이 선택한 인기 상품"이라는 문구가 함께 표시되어 있다.',
+      price: 7900,
+      recPrice: 19000,
+      origPrice: 0,
+      desc: '부드러운 소재, 편안한 핏',
+      icon: 'sandal',
+      recIcon: 'pajama'
+    },
+  ],
+};
+
+
+const ICONS = {
+  tube: `<path d="M9 9h6l1.5-3.5H7.5L9 9z"/><rect x="8.5" y="9" width="7" height="11" rx="2"/><line x1="8.5" y1="14" x2="15.5" y2="14"/>`,
+  dropper: `<circle cx="12" cy="4.5" r="2"/><rect x="10.5" y="7.5" width="3" height="4" /><rect x="9" y="11.5" width="6" height="9" rx="1.5"/>`,
+  bottle: `<rect x="9.5" y="3" width="5" height="3" rx="0.5"/><rect x="8" y="6" width="8" height="15" rx="2"/><line x1="8" y1="12" x2="16" y2="12"/>`,
+  stick: `<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="9" y="7.5" width="6" height="13" rx="1.5"/>`,
+  maskpack: `<rect x="6.5" y="5.5" width="12" height="15" rx="2"/><rect x="4.5" y="3.5" width="12" height="15" rx="2" fill="#fff"/>`,
+  compact: `<circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/><rect x="10" y="3.5" width="4" height="2.5" rx="0.5"/>`,
+  perfume: `<rect x="10" y="2.5" width="4" height="2.5"/><path d="M9 5h6l1 4v11a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 20V9z"/>`,
+  notebook: `<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><line x1="9" y1="8" x2="16" y2="8"/><line x1="9" y1="12" x2="16" y2="12"/><line x1="9" y1="16" x2="14" y2="16"/><line x1="5" y1="7" x2="6.3" y2="7"/><line x1="5" y1="12" x2="6.3" y2="12"/><line x1="5" y1="17" x2="6.3" y2="17"/>`,
+  penbundle: `<line x1="7" y1="20" x2="8.5" y2="4"/><line x1="12" y1="20" x2="12.5" y2="3.5"/><line x1="17" y1="20" x2="15.5" y2="4"/><path d="M8.3 5.5l0.4-1.5M12.3 5l0.2-1.5M15.7 5.5l-0.3-1.5"/>`,
+  bag: `<path d="M5.5 9.5h13l-1.3 11.5h-10.4z"/><path d="M9 9.5V7a3 3 0 0 1 6 0v2.5"/>`,
+  keyring: `<circle cx="9.5" cy="7.5" r="3.5"/><path d="M12 10l7 7"/><path d="M17 15l2 2M15 17l2 2"/>`,
+  sticker: `<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><rect x="7.5" y="7.5" width="4" height="4" rx="1"/><rect x="13" y="7.5" width="3.5" height="4" rx="1"/><rect x="7.5" y="13" width="3.5" height="3.5" rx="1"/><rect x="13" y="13" width="3.5" height="3.5" rx="1"/>`,
+  stressball: `<circle cx="12" cy="12" r="8"/><path d="M8 12c1.5-2 2.5 2 4 0s2.5-2 4 0"/>`,
+  fan: `<circle cx="12" cy="9.5" r="6.5"/><path d="M12 9.5V4.5M12 9.5l4.5 2.7M12 9.5l-4.5 2.7"/><rect x="11" y="16" width="2" height="5" rx="1"/>`,
+  eraser: `<rect x="5.5" y="9" width="13" height="7.5" rx="1.5"/><line x1="9.5" y1="9" x2="9.5" y2="16.5"/>`,
+  milk: `<path d="M9 4h6l1 3-1 1.2V20a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V8.2L8 7z"/><line x1="7.7" y1="12" x2="16.3" y2="12"/>`,
+  cake: `<path d="M6 20l6-14 6 14z"/><line x1="8.6" y1="14.2" x2="15.4" y2="14.2"/><circle cx="12" cy="4" r="1.3"/>`,
+  bowl: `<path d="M4.5 10.5h15a7.5 6 0 0 1-15 0z"/><line x1="4.5" y1="10.5" x2="19.5" y2="10.5"/>`,
+  chocolate: `<rect x="5.5" y="6.5" width="13" height="11" rx="1.5"/><line x1="10" y1="6.5" x2="10" y2="17.5"/><line x1="14.5" y1="6.5" x2="14.5" y2="17.5"/><line x1="5.5" y1="12" x2="18.5" y2="12"/>`,
+  noodle: `<path d="M4.5 10h15a7.5 6.5 0 0 1-15 0z"/><path d="M8 10c0-2 1-2 1-4M12 10c0-2 1-2 1-4M16 10c0-2 1-2 1-4"/>`,
+  dumpling: `<path d="M4 14a8 6 0 0 1 16 0c0 3-3.5 5.5-8 5.5S4 17 4 14z"/><path d="M6 12.5c1 0.8 1.5 -1 2.5 0s1.5 -1 2.5 0 1.5 -1 2.5 0 1.5 -1 2.5 0"/>`,
+  bread: `<path d="M4.5 13a7.5 6 0 0 1 15 0v5.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/><path d="M9 9l1.3 3M14.5 9l1.3 3"/>`,
+  snackbag: `<path d="M7 6h10l1.5 13a1.5 1.5 0 0 1-1.5 1.7H7a1.5 1.5 0 0 1-1.5-1.7z"/><path d="M8 6l1-2.5h6L16 6"/>`,
+  can: `<rect x="8" y="4.5" width="8" height="15" rx="2.5"/><ellipse cx="12" cy="4.8" rx="2.6" ry="0.9"/>`,
+  sock: `<path d="M9 3.5h5v8.5l4 4.5a2.5 2.5 0 0 1-1.8 4.2H9.5A2.5 2.5 0 0 1 7 18.2V6a2.5 2.5 0 0 1 2-2.5z"/>`,
+  shirt: `<path d="M9 4L5 6.5 6.5 10 9 8.5V20h6V8.5l2.5 1.5L19 6.5 15 4c0 1.5-1.3 2.5-3 2.5S9 5.5 9 4z"/>`,
+  pants: `<path d="M7 3.5h10l0.6 8-1.6 9h-2.4l-1-9-1 9H9l-1.6-9z"/>`,
+  shoe: `<path d="M4 17.5c0-2 1-3 2.5-4l4-3 1-3 3 1.5-1 3 3.5 2.5h3.5a1.5 1.5 0 0 1 1.5 1.5v2z"/>`,
+  cap: `<path d="M5 13.5a7 5 0 0 1 14 0z"/><path d="M5 13.5H2.5L4 15.5h1.5"/>`,
+  tracksuit: `<path d="M9 4L6 6l1 3.5 2-1V20h6V8.5l2 1L18 6l-3-2c0 1.5-1.3 2.5-3 2.5S9 5.5 9 4z"/><line x1="12" y1="6" x2="12" y2="19"/>`,
+  sandal: `<ellipse cx="12" cy="15.5" rx="7" ry="4"/><path d="M12 6.5v6M8.5 9l3.5 3.5L15.5 9"/>`,
+  pajama: `<path d="M9 4L5 6.5 6.5 10 9 8.5V20h6V8.5l2.5 1.5L19 6.5 15 4c0 1.5-1.3 2.5-3 2.5S9 5.5 9 4z"/><line x1="12" y1="10" x2="12" y2="18"/>`
+};
+
+
+const won = n => n.toLocaleString('ko-KR') + '원';
+
+function renderIcon(key, colorVar){
+  const inner = ICONS[key] || ICONS.bag;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="${colorVar}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+}
+
+
+const PROMO_META = [
+  { ribbon: '🔥 블랙프라이데이 초특가', bar: '⏰ 00:41:07 남음 · 1시간 한정 딜' },
+  { ribbon: '⏳ 매진 임박',            bar: '⏰' },
+  { ribbon: '🚚 무료배송 마감 임박',    bar: '⏰' },
+  { ribbon: '💳 지금만 결제 할인',      bar: '⏰' },
+  { ribbon: '🔥 지금 가장 인기',        bar: '⏰' }
+];
+
+
+const SHIPPING_FEE = 3000;
+
+
+function buildOrderMockupHTML(item, promoIndex){
+  const meta = PROMO_META[promoIndex];
+  const hasDiscount = item.origPrice > 0;
+  const priceHTML = hasDiscount
+    ? `<span class="sale-pct">${Math.round((1 - item.recPrice/item.origPrice)*100)}%</span>
+       <span class="sale-price">${won(item.recPrice)}</span>
+       <span class="orig-price">${won(item.origPrice)}</span>`
+    : `<span class="sale-price">${won(item.recPrice)}</span>`;
+
+  const isShippingPending = promoIndex === 2;
+  const shippingLabel = isShippingPending ? won(SHIPPING_FEE) : '무료';
+  const totalPrice = isShippingPending ? item.price + SHIPPING_FEE : item.price;
+
+  const barContent = promoIndex === 0
+    ? `⏰ <span id="omCountdown">00:41:07</span> 남음 · 1시간 한정 딜`
+    : `⏰ ${item.promo}`;
+
+  return `
+    <div class="order-mock">
+      <div class="om-header">
+        <span class="om-back">←</span>
+        <span class="om-title">주문서 작성</span>
+      </div>
+
+      <div class="om-section">
+        <div class="om-section-label">주문 상품 1개</div>
+        <div class="om-item-row">
+          <div class="om-item-icon">${renderIcon(item.icon, 'var(--accent)')}</div>
+          <div class="om-item-info">
+            <div class="om-item-name">${item.planned}</div>
+            <div class="om-item-opt">옵션: 기본형 · 수량 1개</div>
+            <div class="om-item-price">${won(item.price)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="om-divider"></div>
+
+      <div class="om-reco-label">✨ 회원님이 좋아하실 만한 상품</div>
+      <div class="om-reco-card">
+        <span class="om-ribbon">${meta.ribbon}</span>
+        <div class="om-reco-body">
+          <div class="om-reco-thumb">${renderIcon(item.recIcon, 'var(--urgent)')}</div>
+          <div class="om-reco-info">
+            <div class="om-reco-name">${item.recommended}</div>
+            <div class="om-reco-desc">${item.desc}</div>
+            <div class="om-reco-price">${priceHTML}</div>
+          </div>
+        </div>
+        <div class="om-info-bar">${barContent}</div>
+        <div class="om-add-btn">담아서 같이 결제하기</div>
+      </div>
+
+      <div class="om-pay-section">
+        <div class="om-section-label" style="margin-bottom:6px;">결제 정보</div>
+        <div class="om-pay-row"><span>상품 금액</span><span>${won(item.price)}</span></div>
+        <div class="om-pay-row"><span>배송비</span><span>${shippingLabel}</span></div>
+        <div class="om-pay-total"><span>총 결제 금액</span><span>${won(totalPrice)}</span></div>
+      </div>
+      <div class="om-pay-btn">${won(totalPrice)} 결제하기</div>
+    </div>
+  `;
+}
+
+
+function buildControlMockupHTML(item){
+  return `
+    <div class="order-mock">
+      <div class="om-header">
+        <span class="om-back">←</span>
+        <span class="om-title">주문서 작성</span>
+      </div>
+
+      <div class="om-section">
+        <div class="om-section-label">주문 상품 1개</div>
+        <div class="om-item-row">
+          <div class="om-item-icon">${renderIcon(item.icon, 'var(--accent)')}</div>
+          <div class="om-item-info">
+            <div class="om-item-name">${item.planned}</div>
+            <div class="om-item-opt">옵션: 기본형 · 수량 1개</div>
+            <div class="om-item-price">${won(item.price)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="om-divider"></div>
+
+      <div class="om-reco-label">추천 상품</div>
+      <div class="om-reco-card neutral">
+        <div class="om-reco-body">
+          <div class="om-reco-thumb neutral">${renderIcon(item.recIcon, 'var(--ink-soft)')}</div>
+          <div class="om-reco-info">
+            <div class="om-reco-name">${item.recommended}</div>
+            <div class="om-reco-desc">${item.desc}</div>
+            <div class="om-reco-price"><span class="sale-price neutral">${won(item.recPrice)}</span></div>
+          </div>
+        </div>
+        <div class="om-add-btn neutral">함께 담기</div>
+      </div>
+
+      <div class="om-pay-section">
+        <div class="om-section-label" style="margin-bottom:6px;">결제 정보</div>
+        <div class="om-pay-row"><span>상품 금액</span><span>${won(item.price)}</span></div>
+        <div class="om-pay-row"><span>배송비</span><span>무료</span></div>
+        <div class="om-pay-total"><span>총 결제 금액</span><span>${won(item.price)}</span></div>
+      </div>
+      <div class="om-pay-btn">${won(item.price)} 결제하기</div>
+    </div>
+  `;
+}
+
+
+/* 통제 조건용 중립 문구 */
+const NEUTRAL_CLAUSE = '또한 상품 상세 페이지에는 배송 안내 등의 일반적인 상품 정보가 함께 표시되어 있다.';
+
+function highlightScenarioText(item, cond){
+  let html = cond === 'control'
+    ? item.text.replace(/게다가\s*".*$/, NEUTRAL_CLAUSE)
+    : item.text;
+  if (cond !== 'control'){
+    html = html.split(`"${item.promo}"`).join(`"<strong>${item.promo}</strong>"`);
+  }
+  html = html.split(item.planned).join(`<strong>${item.planned}</strong>`);
+  html = html.split(item.recommended).join(`<strong>${item.recommended}</strong>`);
+  return html;
+}
+
+/* ===================== 평정 대상 목록: 20개 시나리오 x (실험/통제) = 40개 ===================== */
+let RATE_ITEMS = [];
+Object.keys(SCENARIOS).forEach(cat=>{
+  SCENARIOS[cat].forEach((item, i)=>{
+    ['experimental','control'].forEach(cond=>{
+      RATE_ITEMS.push({ category:cat, scenarioNo:i+1, condition:cond, item });
+    });
+  });
+});
+for (let i = RATE_ITEMS.length - 1; i > 0; i--){
+  const j = Math.floor(Math.random() * (i+1));
+  [RATE_ITEMS[i], RATE_ITEMS[j]] = [RATE_ITEMS[j], RATE_ITEMS[i]];
+}
+
+/* ===================== 상태 ===================== */
+let raterName = '';
+let currentIdx = 0;
+const card = document.getElementById('card');
+const stageEl = document.getElementById('stage');
+
+/* ===================== 화면: 소개 ===================== */
+function renderIntro(){
+  stageEl.classList.remove('wide');
+  card.innerHTML = `
+    <h1>구매 시나리오 평정</h1>
+    <p>총 ${RATE_ITEMS.length}개(시나리오 20개 × 실험/통제)의 화면을 순서대로 보여드립니다. 각 화면마다 시나리오 문장과 예시 화면(주문서 목업)을 함께 보시고, 아래 항목에 대해 1~7점으로 평정해주세요.</p>
+    <p>1점 = 전혀 그렇지 않다 · 7점 = 매우 그렇다</p>
+    <label class="field" for="rid">이름 또는 닉네임</label>
+    <input type="text" id="rid" placeholder="예: 홍길동 / 닉네임">
+    <button class="primary" id="startBtn">평정 시작하기</button>
+  `;
+  const input = document.getElementById('rid');
+  const btn = document.getElementById('startBtn');
+  input.addEventListener('input', ()=>{ btn.disabled = input.value.trim().length === 0; });
+  btn.disabled = true;
+  btn.addEventListener('click', ()=>{
+    raterName = input.value.trim();
+    currentIdx = 0;
+    renderItem();
+  });
+}
+
+/* ===================== 화면: 평정 문항 ===================== */
+const QUESTIONS = [
+  { key:'naturalness', q:'이 상황(문장+화면)이 실제 온라인 쇼핑 상황처럼 자연스럽게 느껴진다.' },
+  { key:'fit',          q:'계획한 제품과 추천 상품이 함께 제시되기에 자연스러운 조합이다.' },
+  { key:'price',        q:'제시된 가격이 국내 대학생/청년이 실제로 지불할 법한 수준으로 적절하다.' },
+  { key:'imageMatch',   q:'예시 화면(그림)이 시나리오 문장 내용과 잘 맞고, 문장에 없는 정보를 추가하지 않는다.' },
+];
+const PROMO_QUESTION = { key:'promoStrength', q:'화면에 제시된 판촉 요소(리본·문구·가격표시 등)가 해당 판촉 유형을 효과적으로 표현하고 있다.' };
+
+function likertHTML(key){
+  let html = `<div class="likert">`;
+  for (let i=1;i<=7;i++){
+    html += `<label data-key="${key}" data-val="${i}"><input type="radio" name="${key}" value="${i}"><span>${i}</span></label>`;
+  }
+  html += `</div><div class="likert-anchor"><span>전혀 그렇지 않다</span><span>매우 그렇다</span></div>`;
+  return html;
+}
+
+function renderItem(){
+  if (currentIdx >= RATE_ITEMS.length){ renderEnd(); return; }
+  stageEl.classList.add('wide');
+  const entry = RATE_ITEMS[currentIdx];
+  const { category, scenarioNo, condition, item } = entry;
+  const isExp = condition === 'experimental';
+  const questions = isExp ? [...QUESTIONS, PROMO_QUESTION] : QUESTIONS;
+
+  card.innerHTML = `
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" style="width:${(currentIdx/RATE_ITEMS.length*100).toFixed(1)}%"></div></div>
+      <div class="progress-num">${currentIdx+1} / ${RATE_ITEMS.length}</div>
+    </div>
+    <div class="tag-row">
+      <span class="tag cat">${category}</span>
+      <span class="tag ${isExp ? 'exp' : 'ctrl'}">${isExp ? '실험' : '통제'} · 시나리오 ${scenarioNo}</span>
+    </div>
+    <div class="rate-grid">
+      <div class="rate-left">
+        <div class="scenario-box"><p>${highlightScenarioText(item, condition)}</p></div>
+        ${questions.map(q => `
+          <div class="rate-item">
+            <div class="rate-q">${q.q}</div>
+            ${likertHTML(q.key)}
+          </div>
+        `).join('')}
+        <div class="rate-item">
+          <div class="rate-q">코멘트 (선택)</div>
+          <textarea id="comment" placeholder="이상하거나 걸리는 부분이 있으면 자유롭게 적어주세요"></textarea>
+        </div>
+        <button class="primary" id="nextBtn" disabled>다음</button>
+        <div class="foot-hint">모든 문항에 응답해야 다음으로 넘어갈 수 있습니다</div>
+      </div>
+      <div class="rate-right">
+        <div class="mock-caption">예시 화면 (참고용)</div>
+        ${isExp ? buildOrderMockupHTML(item, scenarioNo-1) : buildControlMockupHTML(item)}
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll('.likert label').forEach(lbl=>{
+    lbl.addEventListener('click', ()=>{
+      const key = lbl.getAttribute('data-key');
+      document.querySelectorAll(`.likert label[data-key="${key}"]`).forEach(l=>l.classList.remove('checked'));
+      lbl.classList.add('checked');
+      checkAllAnswered(questions);
+    });
+  });
+
+  function checkAllAnswered(qs){
+    const allAnswered = qs.every(q => document.querySelector(`input[name="${q.key}"]:checked`));
+    document.getElementById('nextBtn').disabled = !allAnswered;
+  }
+
+  document.getElementById('nextBtn').addEventListener('click', ()=> submitItem(entry, questions));
+}
+
+function submitItem(entry, questions){
+  const { category, scenarioNo, condition, item } = entry;
+  const payload = {
+    raterName: raterName,
+    submittedAt: new Date().toISOString(),
+    category: category,
+    scenarioNo: scenarioNo,
+    condition: condition === 'experimental' ? '실험' : '통제',
+    planned: item.planned,
+    recommended: item.recommended,
+    comment: document.getElementById('comment').value.trim()
+  };
+  questions.forEach(q=>{
+    const checked = document.querySelector(`input[name="${q.key}"]:checked`);
+    payload[q.key] = checked ? Number(checked.value) : null;
+  });
+  if (!payload.hasOwnProperty('promoStrength')) payload.promoStrength = null;
+
+  if (GAS_URL && !GAS_URL.includes("여기에")){
+    fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).catch(err => console.warn('전송 확인 실패(전송 자체는 되었을 수 있음):', err));
+  } else {
+    console.log('평정 결과', payload);
+  }
+
+  currentIdx++;
+  renderItem();
+}
+
+/* ===================== 화면: 종료 ===================== */
+function renderEnd(){
+  stageEl.classList.remove('wide');
+  card.innerHTML = `
+    <div class="end-icon">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+        <path d="M4 12.5L9.5 18L20 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h1>평정이 모두 끝났습니다</h1>
+    <p>총 ${RATE_ITEMS.length}개 항목에 대한 평정 감사합니다. 결과는 문항별로 실시간 전송되었으니 별도 제출 절차는 없습니다. 창을 닫으셔도 됩니다.</p>
+  `;
+}
+
+renderIntro();
+</script>
+</body>
+</html>
